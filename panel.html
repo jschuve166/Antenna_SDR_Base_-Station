@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Base Station Control Panel</title>
+<style>
+  body { font: 17px system-ui; color: #173047; max-width: 36rem; margin: 3rem auto; padding: 1rem; }
+  select, button { font: inherit; padding: .6rem; margin: .2rem 0; }
+  button { background: #173e61; color: white; border: 0; border-radius: .3rem; }
+  button:disabled { background: #e0e6eb; color: #526171; }
+  iframe { width: 100%; height: 30rem; border: 0; }
+</style>
+<h1>Base Station Control Panel</h1>
+<select id="address" aria-label="Pi connection">
+  <option>Wi-Fi</option>
+  <option>Ethernet</option>
+</select>
+<button id="connect">Connect</button>
+<button id="disconnect" disabled>Disconnect</button>
+<p id="status" role="status">Disconnected</p>
+<div id="controls"></div>
+<script>
+  const addresses = ["http://192.168.1.105:5000", "http://169.254.203.244:5000"];
+  const address = document.querySelector("#address");
+  const connect = document.querySelector("#connect");
+  const disconnect = document.querySelector("#disconnect");
+  const message = document.querySelector("#status");
+  let frame, timeout;
+
+  function closePanel() {
+    clearTimeout(timeout);
+    frame?.remove();  // Removing the page also stops its polling.
+    frame = null;
+    address.disabled = connect.disabled = false;
+    disconnect.disabled = true;
+    message.textContent = "Disconnected";
+  }
+
+  disconnect.onclick = closePanel;
+  connect.onclick = () => {
+    address.disabled = connect.disabled = true;
+    disconnect.disabled = false;
+    message.textContent = "Connecting…";
+    frame = document.createElement("iframe");
+    frame.title = "Pi controls";
+    frame.hidden = true;
+    frame.src = addresses[address.selectedIndex];
+    document.querySelector("#controls").append(frame);
+    timeout = setTimeout(() => {
+      closePanel();
+      message.textContent = "Pi unavailable. Check power, network and station service, then reconnect.";
+    }, 10000);
+  };
+
+  // Only reveal the controls after the selected Pi has returned live data.
+  window.onmessage = event => {
+    if (!frame || event.source !== frame.contentWindow ||
+        event.origin !== addresses[address.selectedIndex] || event.data !== "station-ready") return;
+    clearTimeout(timeout);
+    frame.hidden = false;
+    message.textContent = "";
+  };
+</script>
+</html>

@@ -41,4 +41,4 @@ def show_leds(states):
         labels.append(f"{color[0].upper()}:{status}")
     # All three OFF labels with spaces would take 17 columns.
     write_row(0, " ".join(labels) if any(states.values()) else "R Y G: ALL OFF")
-    write_row(1, "BASE STATION OK")
+    write_row(1, "GUI CONNECTED")

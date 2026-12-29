@@ -31,27 +31,36 @@ Shut down the Pi and disconnect power before wiring. Use BCM numbers in Python.
 ## Standalone operation
 
 On the configured Pi, station.service starts the app on boot with all LEDs off.
-Open http://192.168.1.105:5000/ from the trusted Windows PC. Closing the tab,
-SSH or VS Code leaves the app running. Refresh an old tab after software updates.
+Double-click **Base Station** on the Windows desktop or open panel.html locally.
+Choose Wi-Fi or Ethernet and click **Connect**. Disconnect closes the panel
+session without stopping the Pi or resetting outputs. The Ethernet profile is
+temporary, so use Wi-Fi after a reboot. Keep one panel open at a time.
+
+With a verified LCD configured, the Pi shows CPU load, temperature and RAM
+while idle. Connect changes it to LED states and GUI CONNECTED. Disconnect
+returns to statistics. If the browser disappears or suspends polling, the Pi
+returns to statistics after about five seconds. The physical LEDs remain manual.
 
 From any Ubuntu (WSL) terminal in VS Code:
 
 ```sh
-base-station           # Start if stopped and print the link
+base-station           # Open the Windows control panel
+base-station start     # Start the Pi service if stopped
 base-station status    # Show service status
 base-station stop      # Stop until manual start or next boot
 base-station restart   # Reload the Pi's files, resetting LEDs to off
 ```
 
-The launcher uses SSH keys and passwordless sudo for systemctl on the Pi.
-It runs the Pi's files. Local edits are not uploaded. To install the launcher
-from a fresh WSL checkout use `mkdir -p ~/.local/bin && ln -s "$PWD/base-station" ~/.local/bin/base-station`.
+The local panel opens without SSH. Service commands use SSH keys and
+passwordless sudo for systemctl. Local edits are not uploaded. To install
+the launcher from a fresh WSL checkout use
+`mkdir -p ~/.local/bin && ln -s "$PWD/base-station" ~/.local/bin/base-station`.
+The Windows shortcut uses a copy of panel.html under %LOCALAPPDATA%\PiStation.
 
-The connection indicator reports the web server. The LCD line separately
-reports disabled, an I²C error, or the last screen sent. Successful writes
-cannot confirm visible pixels. When configured, choose automatic alternation,
-performance only, or LED states only. The selection resets to auto on restart.
-In auto mode, clicking an LED shows its state immediately.
+The LCD line reports disabled, an I²C error, or the last screen sent.
+Successful writes cannot confirm visible pixels. Direct browser access at
+http://192.168.1.105:5000/ still allows manual controls, but only the local
+panel sends connection heartbeats.
 
 ## Manual development
 
@@ -98,8 +107,7 @@ python -m pip install -r requirements.txt
    means set `ADDRESS = 0x3f` in lcd_control.py. If uncertain, leave it
    disabled. An ACK alone doesn't identify the chip or prove voltage safety.
 4. Restart. Check contrast and backpack pin mapping if the screen stays blank.
-   The LCD alternates approximately every three seconds. A click immediately
-   displays LED states for three seconds. Verify each LED visually against the
+   Check that Connect and Disconnect change the LCD screen. Verify each LED visually against the
    screen and page, then turn it off. GPIO readback cannot detect a burnt LED.
 
 ## How the files work together
@@ -107,7 +115,9 @@ python -m pip install -r requirements.txt
 * **main.py** starts LEDs off, samples the system every second, schedules LCD
   changes, and serves Flask. A lock keeps screen writes and button actions
   from interrupting one another. Debug mode and automatic reload are disabled.
-* **templates/index.html** polls GET /status every second. Clicking sends
+* **panel.html** loads the Pi controls on Connect and removes them on Disconnect.
+* **templates/index.html** sends POST /heartbeat every second in the panel
+  and POST /disconnect on exit. Direct visits poll GET /status. Clicking sends
   POST /toggle/red, /toggle/yellow or /toggle/green. Each reply contains all
   three output states and the latest measurements. A failed request disables
   the buttons until the page reconnects.
@@ -176,4 +186,4 @@ sudo systemctl enable --now station
 
 Use `journalctl -u station` for logs. Use `sudo systemctl disable --now station`
 to stop and disable startup. For LCD setup stop the service before probing,
-edit the Pi's lcd_control.py, then run `base-station` from WSL.
+edit the Pi's lcd_control.py, then run `base-station start` from WSL.
