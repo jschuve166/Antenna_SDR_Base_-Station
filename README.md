@@ -28,6 +28,18 @@ Shut down the Pi and disconnect power before wiring. Use BCM numbers in Python.
   See [Pi GPIO documentation](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html)
   and [I²C level shifting](https://learn.adafruit.com/adafruit-qt-5v-to-3v-shifter-breakout/pinouts).
 
+## Start from VS Code
+
+In the configured Ubuntu (WSL) terminal, run `base-station` from any directory.
+Open http://192.168.1.105:5000/ and leave that terminal open. Press Ctrl+C
+there to stop. If the server is already running, the command prints the link
+and exits. Stop the running copy in its original terminal.
+
+The launcher uses SSH and the Pi's Python environment. It runs the files
+already on the Pi. Local edits are not uploaded. On a fresh WSL installation
+with SSH keys configured, run `./base-station` from this repository or link
+it with `mkdir -p ~/.local/bin && ln -s "$PWD/base-station" ~/.local/bin/base-station`.
+
 ## Start on the configured Pi
 
 From the Windows PC's WSL terminal, use the current Wi-Fi address:
