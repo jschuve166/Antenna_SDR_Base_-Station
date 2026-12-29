@@ -11,6 +11,7 @@ class BaseStation : Form
     readonly string[] addresses = { "192.168.1.105", "169.254.203.244", "10.12.194.1" };
     readonly ComboBox network = new ComboBox();
     readonly Button restart = new Button { Text = "Restart Pi" };
+    readonly Button shutdown = new Button { Text = "Shut Down Pi" };
     readonly Button connect = new Button();
     readonly Button tx = new Button();
     readonly Label power, link;
@@ -77,15 +78,17 @@ class BaseStation : Form
         tx.SetBounds(332, 205, 142, 46);
         tx.Click += async (s, e) => await Send("/toggle/red");
         Controls.Add(tx);
-        restart.SetBounds(322, 322, 152, 36);
-        restart.Click += RestartPi;
-        Controls.Add(restart);
+        restart.SetBounds(166, 322, 144, 36);
+        shutdown.SetBounds(322, 322, 152, 36);
+        restart.Click += PowerAction;
+        shutdown.Click += PowerAction;
+        Controls.AddRange(new Control[] { restart, shutdown });
         ResetPanel("Disconnected");
         timer.Tick += async (s, e) => await Send("/heartbeat");
     }
 
     // The Pi accepts only a restricted SSH key for this operation.
-    static bool RequestRestart(string address)
+    static bool RequestPowerAction(string address, bool powerOff)
     {
         string key = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
                      + @"\.ssh\station_restart";
@@ -94,7 +97,7 @@ class BaseStation : Form
             Arguments = "-F none -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 "
                       + "-o StrictHostKeyChecking=yes -o HostKeyAlias=station-pi "
                       + "-o UserKnownHostsFile=~/.ssh/station_restart.hosts "
-                      + "-i \"" + key + "\" jschuve@" + address + " restart-pi",
+                      + "-i \"" + key + "\" jschuve@" + address + (powerOff ? " shutdown-pi" : " restart-pi"),
             UseShellExecute = false, CreateNoWindow = true
         };
         try {
@@ -108,13 +111,17 @@ class BaseStation : Form
         return false;
     }
 
-    async void RestartPi(object sender, EventArgs args)
+    async void PowerAction(object sender, EventArgs args)
     {
         if (server == null) return;
-        var answer = MessageBox.Show(this,
-            "Disconnect and restart the Raspberry Pi?\n\nAll Pi sessions will stop. "
-            + "Click Connect again after it boots.",
-            "Restart Pi", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+        bool powerOff = sender == shutdown;
+        string question = powerOff
+            ? "Disconnect and shut down the Raspberry Pi? All Pi sessions will stop.\n\n"
+              + "Before unplugging, wait for the LED beside the Pi’s power button to turn solid red."
+            : "Disconnect and restart the Raspberry Pi? All Pi sessions will stop.\n\n"
+              + "Click Connect again after it boots.";
+        var answer = MessageBox.Show(this, question, ((Button)sender).Text,
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
             MessageBoxDefaultButton.Button2);
         if (answer != DialogResult.Yes || server == null) return;
 
@@ -125,11 +132,14 @@ class BaseStation : Form
         while (busy) await Task.Delay(50);
         if (server != null) {
             await Send("/disconnect");
-            ResetPanel("Disconnected. Requesting Pi restart...");
-            bool accepted = await Task.Run(() => RequestRestart(address));
-            status.Text = accepted
-                ? "Disconnected. Restart requested. Connect again after boot."
-                : "Disconnected. Restart unconfirmed. Check the Pi before retrying.";
+            string action = powerOff ? "Shutdown" : "Restart";
+            ResetPanel("Disconnected. Requesting " + action.ToLowerInvariant() + "...");
+            bool accepted = await Task.Run(() => RequestPowerAction(address, powerOff));
+            status.Text = "Disconnected. " + action + (accepted ? " requested." : " unconfirmed.");
+            if (powerOff)
+                metrics.Text = "Unplug only after the LED beside the Pi’s power button turns solid red.";
+            else
+                metrics.Text = accepted ? "Connect again after boot." : "Check the Pi before retrying.";
         }
         Enabled = true;
     }
@@ -138,7 +148,7 @@ class BaseStation : Form
     {
         timer.Stop();
         server = null;
-        restart.Enabled = false;
+        shutdown.Enabled = restart.Enabled = false;
         network.Enabled = true;
         connect.Text = "Connect";
         status.Text = message;
@@ -185,7 +195,7 @@ class BaseStation : Form
                     tx.BackColor = transmitting ? Color.Firebrick : SystemColors.Control;
                     tx.ForeColor = transmitting ? Color.White : ForeColor;
                     connect.Text = "Disconnect";
-                    restart.Enabled = true;
+                    shutdown.Enabled = restart.Enabled = true;
                     timer.Start();
                 }
             }

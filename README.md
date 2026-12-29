@@ -33,7 +33,7 @@ Shut down the Pi and disconnect power before wiring. Use BCM numbers in Python.
 On the configured Pi, station.service starts the app on boot and lights the green LED.
 Double-click **Base Station.exe** on the Windows desktop or run
 `base-station` in a fresh PowerShell window. The native app runs without
-a browser or WSL. Restart Pi uses Windows OpenSSH. The standalone panel.html remains available.
+a browser or WSL. Both Pi power buttons use Windows OpenSSH. The standalone panel.html remains available.
 Choose Wi-Fi, Ethernet or USB and click **Connect**. Disconnect closes the panel
 session and turns off yellow and red. The Ethernet profile is
 temporary, so use Wi-Fi after a reboot. Keep one panel open at a time.
@@ -49,6 +49,18 @@ returns to statistics after about five seconds. TX turns off at the same time.
 | Yellow · Link | On while a control panel sends heartbeats. |
 | Red · TX | Click TX to toggle while connected. This is an indicator only. No RF is transmitted. |
 
+### Shut down before unplugging
+
+In **Base Station.exe**, connect and click **Shut Down Pi**. The prompt
+defaults to **No**. Choosing **Yes** ends the control session, clears TX and
+Link, then requests a clean operating system shutdown over SSH. The app
+stays disconnected and cannot confirm when shutdown finishes.
+
+**Wait for the onboard LED beside the Pi 5 power button to turn solid red
+before unplugging.** The external LEDs and the connection status cannot
+confirm shutdown. If the onboard LED stays green, leave the Pi plugged in
+and check its status. See [Raspberry Pi 5 LED states](https://www.raspberrypi.com/documentation/computers/configuration.html).
+
 ### Restart the Pi
 
 In **Base Station.exe**, connect and click **Restart Pi**. Choosing **No**
@@ -58,12 +70,12 @@ disconnected. Once the Pi boots, select Wi-Fi and click **Connect**.
 If SSH drops during shutdown, the result may say unconfirmed. Check the Pi
 before trying again. A hard power cycle requires external power control.
 
-Restart is available only in the native Windows panel. On the configured PC,
+Restart and shutdown are available only in the native Windows panel. On the configured PC,
 Windows OpenSSH uses a dedicated key under `%USERPROFILE%\.ssh\station_restart`
 and checks the Pi host key against `station_restart.hosts`. To provision a new
 trusted PC, first verify the Pi's SSH host key in WSL and establish key login.
 Then run `bash windows/setup-restart.sh` in the repository from WSL. It adds
-one restricted key to the Pi's authorized_keys for restart and permission
+one restricted key to the Pi's authorized_keys for restart, shutdown and permission
 checks. Keep the private key local. To revoke it, remove the matching
 station-restart line from the Pi's authorized_keys. Keep existing login keys.
 
