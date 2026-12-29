@@ -28,19 +28,34 @@ Shut down the Pi and disconnect power before wiring. Use BCM numbers in Python.
   See [Pi GPIO documentation](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html)
   and [I²C level shifting](https://learn.adafruit.com/adafruit-qt-5v-to-3v-shifter-breakout/pinouts).
 
-## Start from VS Code
+## Standalone operation
 
-In the configured Ubuntu (WSL) terminal, run `base-station` from any directory.
-Open http://192.168.1.105:5000/ and leave that terminal open. Press Ctrl+C
-there to stop. If the server is already running, the command prints the link
-and exits. Stop the running copy in its original terminal.
+On the configured Pi, station.service starts the app on boot with all LEDs off.
+Open http://192.168.1.105:5000/ from the trusted Windows PC. Closing the tab,
+SSH or VS Code leaves the app running. Refresh an old tab after software updates.
 
-The launcher uses SSH and the Pi's Python environment. It runs the files
-already on the Pi. Local edits are not uploaded. On a fresh WSL installation
-with SSH keys configured, run `./base-station` from this repository or link
-it with `mkdir -p ~/.local/bin && ln -s "$PWD/base-station" ~/.local/bin/base-station`.
+From any Ubuntu (WSL) terminal in VS Code:
 
-## Start on the configured Pi
+```sh
+base-station           # Start if stopped and print the link
+base-station status    # Show service status
+base-station stop      # Stop until manual start or next boot
+base-station restart   # Reload the Pi's files, resetting LEDs to off
+```
+
+The launcher uses SSH keys and passwordless sudo for systemctl on the Pi.
+It runs the Pi's files. Local edits are not uploaded. To install the launcher
+from a fresh WSL checkout use `mkdir -p ~/.local/bin && ln -s "$PWD/base-station" ~/.local/bin/base-station`.
+
+The connection indicator reports the web server. The LCD line separately
+reports disabled, an I²C error, or the last screen sent. Successful writes
+cannot confirm visible pixels. When configured, choose automatic alternation,
+performance only, or LED states only. The selection resets to auto on restart.
+In auto mode, clicking an LED shows its state immediately.
+
+## Manual development
+
+Run `base-station stop` in WSL before starting a foreground copy.
 
 From the Windows PC's WSL terminal, use the current Wi-Fi address:
 
@@ -149,26 +164,16 @@ card and power supply for recovery. Set up and verify SSH over Wi-Fi first.
    and reboot. If unavailable, shut down, restore the original card and
    normal power, and reconnect over Wi-Fi.
 
-## Optional startup
+## Reinstall or disable startup
 
-After hardware checks, save this as `/etc/systemd/system/station.service`
-on the configured Pi. Stop any manual copy first.
+On the Pi, from a checkout containing station.service, run:
 
-```ini
-[Unit]
-Description=Pi base station
-After=network.target
-
-[Service]
-User=jschuve
-WorkingDirectory=/home/jschuve/Engineering/Antenna_SDR_Base_-Station
-ExecStart=/home/jschuve/Engineering/.station-env/bin/python main.py
-KillSignal=SIGINT
-
-[Install]
-WantedBy=multi-user.target
+```sh
+sudo install -m 644 station.service /etc/systemd/system/station.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now station
 ```
 
-Run `sudo systemctl daemon-reload` and `sudo systemctl enable --now station`.
-Check `journalctl -u station`. Return to manual use with
-`sudo systemctl disable --now station`.
+Use `journalctl -u station` for logs. Use `sudo systemctl disable --now station`
+to stop and disable startup. For LCD setup stop the service before probing,
+edit the Pi's lcd_control.py, then run `base-station` from WSL.

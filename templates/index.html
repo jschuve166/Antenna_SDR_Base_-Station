@@ -14,19 +14,29 @@
 <button id="{{ color }}" disabled>{{ color|capitalize }}: —</button>
 {% endfor %}
 <p id="performance"></p>
+<label>LCD screen
+  <select id="mode" disabled>
+    <option value="auto">Alternate every 3 seconds</option>
+    <option value="performance">Performance</option>
+    <option value="leds">LED states</option>
+  </select>
+</label>
+<p id="lcd" role="status"></p>
 <script>
+  const mode = document.querySelector("#mode");
+  const lcd = document.querySelector("#lcd");
   const buttons = document.querySelectorAll("button");
   const connection = document.querySelector("#connection");
   const performanceText = document.querySelector("#performance");
   let timer;
   let latest = 0;
 
-  async function refresh(color) {
+  async function refresh(action) {
     clearTimeout(timer);
     const requestId = ++latest;  // Ignore an old poll if a button was pressed.
     try {
-      const response = await fetch(color ? "/toggle/" + color : "/status", {
-        method: color ? "POST" : "GET",
+      const response = await fetch(action || "/status", {
+        method: action ? "POST" : "GET",
         cache: "no-store",
         signal: AbortSignal.timeout(3000)
       });
@@ -41,11 +51,16 @@
       }
       performanceText.textContent =
         `CPU: ${data.cpu}% · ${data.temperature.toFixed(1)} °C · RAM: ${data.ram}%`;
+      mode.disabled = !data.lcd_enabled;
+      mode.value = data.mode;
+      lcd.textContent = data.lcd;
       connection.textContent = "Connected";
     } catch {
       if (requestId !== latest) return;
       connection.textContent = "Disconnected — retrying";
       performanceText.textContent = "";
+      mode.disabled = true;
+      lcd.textContent = "LCD status unavailable";
       for (const button of buttons) button.disabled = true;
     }
     timer = setTimeout(refresh, 1000);
@@ -54,9 +69,10 @@
   for (const button of buttons) {
     button.onclick = () => {
       for (const item of buttons) item.disabled = true;
-      refresh(button.id);
+      refresh("/toggle/" + button.id);
     };
   }
+  mode.onchange = () => refresh("/lcd/" + mode.value);
   refresh();
 </script>
 </html>

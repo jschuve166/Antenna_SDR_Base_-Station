@@ -13,6 +13,8 @@ SCREEN_SECONDS = 3
 app = Flask(__name__)
 hardware = Lock()
 performance = {}
+lcd_mode = "auto"
+lcd_status = "Disabled — check wiring and set ADDRESS in lcd_control.py"
 showing_leds = False
 next_screen = 0
 
@@ -23,16 +25,24 @@ def sample():
 
 
 def display(led_screen):
-    global showing_leds, next_screen
-    showing_leds = led_screen
+    global showing_leds, next_screen, lcd_status
+    showing_leds = led_screen if lcd_mode == "auto" else lcd_mode == "leds"
     next_screen = monotonic() + SCREEN_SECONDS
+    if lcd.ADDRESS is None:
+        return
     try:
+        if lcd.lcd is None:
+            lcd.initialize()
         if showing_leds:
             lcd.show_leds(leds.states())
         else:
             lcd.show_performance(**performance)
+        screen = "LED states" if showing_leds else "Performance"
+        lcd_status = f"{screen} sent to {lcd.ADDRESS:#04x}"
     except OSError as error:
-        print("LCD write failed:", error)
+        lcd.lcd = None
+        lcd_status = f"I²C failed at {lcd.ADDRESS:#04x} — {error}. Retrying."
+        print(lcd_status)
 
 
 def update_screen():
@@ -61,10 +71,26 @@ def index():
     return render_template("index.html", colors=leds.PINS)
 
 
+def current_status():
+    return {"leds": leds.states(), **performance, "lcd": lcd_status,
+            "mode": lcd_mode, "lcd_enabled": lcd.ADDRESS is not None}
+
+
+@app.post("/lcd/<mode>")
+def set_screen(mode):
+    global lcd_mode
+    if mode not in ("auto", "performance", "leds"):
+        abort(404)
+    with hardware:
+        lcd_mode = mode
+        display(mode == "leds")
+        return current_status()
+
+
 @app.get("/status")
 def status():
     with hardware:
-        return {"leds": leds.states(), **performance}
+        return current_status()
 
 
 @app.post("/toggle/<color>")
@@ -74,13 +100,12 @@ def toggle(color):
     with hardware:
         leds.toggle(color)
         display(True)  # Show the new outputs immediately for three seconds.
-        return {"leds": leds.states(), **performance}
+        return current_status()
 
 
 if __name__ == "__main__":
     try:
         leds.initialize()
-        lcd.initialize()
         monitor.cpu_usage()  # Prime psutil's first measurement.
         sleep(0.2)
         sample()

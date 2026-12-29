@@ -1,0 +1,12 @@
+[Unit]
+Description=Pi base station
+After=network.target
+
+[Service]
+User=jschuve
+WorkingDirectory=/home/jschuve/Engineering/Antenna_SDR_Base_-Station
+ExecStart=/home/jschuve/Engineering/.station-env/bin/python -u main.py
+KillSignal=SIGINT
+
+[Install]
+WantedBy=multi-user.target

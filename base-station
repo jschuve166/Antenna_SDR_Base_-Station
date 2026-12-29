@@ -1,12 +1,16 @@
 #!/bin/bash
-# Run from any VS Code WSL terminal. The Pi owns the hardware.
-exec ssh -t -o BatchMode=yes -o ConnectTimeout=5 jschuve@192.168.1.105 '
-    cd ~/Engineering/Antenna_SDR_Base_-Station || exit 1
-    echo "Dashboard: http://192.168.1.105:5000/"
-    if curl -fs --max-time 2 http://127.0.0.1:5000/status >/dev/null; then
-        echo "Already running. Use Ctrl+C in the original terminal to stop it."
-        exit 0
+# Run from any VS Code WSL terminal. Only the Pi owns the hardware.
+action=${1:-start}
+case "$action" in
+    start|stop|restart|status) ;;
+    *) echo "Usage: base-station [start|stop|restart|status]"; exit 1 ;;
+esac
+
+ssh -o BatchMode=yes -o ConnectTimeout=5 jschuve@192.168.1.105 "
+    set -e
+    sudo -n systemctl --no-pager $action station.service
+    if [ '$action' != stop ]; then
+        curl --fail --silent --retry 4 --retry-connrefused --retry-delay 1 --max-time 3 http://127.0.0.1:5000/status >/dev/null || { echo 'Dashboard unavailable. Check station.service on the Pi.'; exit 1; }
+        echo 'Dashboard: http://192.168.1.105:5000/'
     fi
-    echo "Starting the base station. Press Ctrl+C here to stop."
-    exec ../.station-env/bin/python main.py
-'
+"
