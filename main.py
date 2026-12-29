@@ -7,8 +7,8 @@ import lcd_control as lcd
 import led_control as leds
 import system_monitor as monitor
 
-# Windows PC addresses (Wi-Fi and direct Ethernet). Edit if they change.
-TRUSTED = {"127.0.0.1", "192.168.1.102", "169.254.204.37"}
+# Windows PC addresses (Wi-Fi, direct Ethernet and USB). Edit if they change.
+TRUSTED = {"127.0.0.1", "192.168.1.102", "169.254.204.37", "10.12.194.2"}
 PANEL_TIMEOUT = 5
 app = Flask(__name__)
 hardware = Lock()

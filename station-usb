@@ -1,0 +1,50 @@
+#!/bin/bash
+# Pi 5 USB-C device mode. Leave Wi-Fi, Ethernet and boot files alone.
+set -eu
+if [ -z "$(ls /sys/class/udc)" ]; then
+    dtoverlay dwc2 dr_mode=peripheral
+    udevadm settle
+fi
+controller=$(ls /sys/class/udc)
+test -n "$controller"
+modprobe libcomposite
+g=/sys/kernel/config/usb_gadget/station
+
+# Create one Windows USB Ethernet function with stable addresses.
+if [ ! -d "$g" ]; then
+    mkdir "$g"
+    cd "$g"
+    echo 0x1d6b > idVendor
+    echo 0x0104 > idProduct
+    echo 0xef > bDeviceClass
+    echo 2 > bDeviceSubClass
+    echo 1 > bDeviceProtocol
+    mkdir strings/0x409 configs/c.1 functions/rndis.usb0
+    echo "Pi Base Station" > strings/0x409/product
+    echo "Station" > strings/0x409/manufacturer
+    cat /sys/firmware/devicetree/base/serial-number | tr -d '\0' > strings/0x409/serialnumber
+    echo 02:12:19:40:01:01 > functions/rndis.usb0/dev_addr
+    echo 02:12:19:40:01:02 > functions/rndis.usb0/host_addr
+
+    # Microsoft OS descriptors allow Windows to select its RNDIS driver.
+    echo 1 > os_desc/use
+    echo 0xcd > os_desc/b_vendor_code
+    echo MSFT100 > os_desc/qw_sign
+    echo RNDIS > functions/rndis.usb0/os_desc/interface.rndis/compatible_id
+    echo 5162001 > functions/rndis.usb0/os_desc/interface.rndis/sub_compatible_id
+    ln -s "$g/functions/rndis.usb0" configs/c.1/
+    ln -s "$g/configs/c.1" os_desc/
+fi
+cd "$g"
+if [ -z "$(cat UDC)" ]; then echo "$controller" > UDC; fi
+udevadm settle
+test "$(cat functions/rndis.usb0/ifname)" = usb0
+nmcli device set usb0 managed no
+ip address replace 10.12.194.1/30 dev usb0
+ip link set usb0 up
+
+# Offer just the Windows peer address. No DNS, router or network sharing.
+exec dnsmasq --keep-in-foreground --conf-file=/dev/null --port=0 \
+    --interface=usb0 --bind-interfaces --except-interface=lo \
+    --dhcp-range=10.12.194.2,10.12.194.2,255.255.255.252,1h \
+    --dhcp-option=3 --dhcp-option=6 --leasefile-ro --log-facility=-

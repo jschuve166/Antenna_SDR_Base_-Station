@@ -32,7 +32,7 @@ Shut down the Pi and disconnect power before wiring. Use BCM numbers in Python.
 
 On the configured Pi, station.service starts the app on boot with all LEDs off.
 Double-click **Base Station** on the Windows desktop or open panel.html locally.
-Choose Wi-Fi or Ethernet and click **Connect**. Disconnect closes the panel
+Choose Wi-Fi, Ethernet or USB and click **Connect**. Disconnect closes the panel
 session without stopping the Pi or resetting outputs. The Ethernet profile is
 temporary, so use Wi-Fi after a reboot. Keep one panel open at a time.
 
@@ -156,28 +156,46 @@ ip -br a
 To remove it while connected through Wi-Fi, run
 `sudo nmcli connection delete station-test`. The original wired profile remains.
 
-### Future USB-C Ethernet
+### USB-C Ethernet on this Pi 5
 
-The installed Bookworm system has no active USB device controller and no
-rpi-usb-gadget package candidate. No boot files or SSH settings were changed.
-Use a spare Raspberry Pi OS **Trixie** card for testing. Keep the original
-card and power supply for recovery. Set up and verify SSH over Wi-Fi first.
+The Bookworm installation uses a separate station-usb service. It loads
+the dwc2 peripheral overlay at runtime, creates an RNDIS device with Linux
+configfs and runs a DHCP server restricted to usb0. It does not change
+boot files, Wi-Fi, Ethernet or SSH. No gateway or DNS is offered.
+The Pi uses 10.12.194.1/30 and Windows gets 10.12.194.2. Keep Internet
+Connection Sharing off and IPv4 automatic on this adapter.
 
-1. Follow the [official gadget instructions](https://github.com/raspberrypi/rpi-usb-gadget).
-   On that Trixie installation run `sudo apt update`, `sudo apt install rpi-usb-gadget`,
-   then `sudo rpi-usb-gadget on`. Shut down cleanly.
-2. Use a **data-capable** cable from Windows to the Pi 5 USB-C power/data
-   port. Verify the power arrangement first. The [Pi 5 specification](https://www.raspberrypi.com/products/raspberry-pi-5/)
-   recommends 5 V / 5 A. Do not assume a PC port supplies that. If needed use
-   the [externally powered hub arrangement recommended by Raspberry Pi](https://www.raspberrypi.com/news/usb-gadget-mode-in-raspberry-pi-os-ssh-over-usb/).
-   Avoid improvised dual power feeds.
-3. Check for a Windows RNDIS network adapter. Leave Internet Connection Sharing
-   off for Pi shared mode. Check the adapter's IPv4 address in ipconfig, add
-   that trusted PC address to TRUSTED, then start the same app on the Pi.
-   Try http://10.12.194.1:5000/ after verifying the Pi address.
-4. To undo, use Wi-Fi SSH or a local console, run `sudo rpi-usb-gadget off`
-   and reboot. If unavailable, shut down, restore the original card and
-   normal power, and reconnect over Wi-Fi.
+1. If changing the power connection, shut down the Pi cleanly first.
+   Use a data-capable cable to the Pi's **USB-C** port. Verify adequate
+   power for the [Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/)
+   (5 V / 5 A recommended). If the PC port is insufficient, use the
+   [externally powered hub arrangement described by Raspberry Pi](https://www.raspberrypi.com/news/usb-gadget-mode-in-raspberry-pi-os-ssh-over-usb/).
+   Do not improvise dual supplies or unplug the running Pi's only power source.
+2. Check Windows Device Manager for a USB Ethernet/RNDIS adapter. Run
+   `ipconfig` to check for 10.12.194.2. The gadget advertises Microsoft
+   RNDIS descriptors. Windows driver binding and DHCP require a physical test.
+3. Reopen the desktop panel. Select **USB** and **Connect**. This uses
+   http://10.12.194.1:5000/ and never falls back to Wi-Fi. **Disconnect**
+   ends the control session and leaves USB networking and power alone.
+   The panel works without Wi-Fi. Terminal service commands still use Wi-Fi SSH.
+4. Troubleshoot over Wi-Fi SSH with `systemctl status station-usb`,
+   `cat /sys/class/udc/*/state` and `ip -br addr show usb0`. A state of
+   "not attached" means the Pi detects no USB host. Check the cable and port.
+   To undo, run `sudo systemctl disable --now station-usb` over Wi-Fi.
+   Reboot when convenient to clear the runtime overlay and virtual interface.
+
+Already installed on this Pi. To reinstall on the same Bookworm setup with
+NetworkManager, dnsmasq-base, configfs and Raspberry Pi overlay tools:
+
+```sh
+sudo install -m755 station-usb /usr/local/sbin/
+sudo install -m644 station-usb.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now station-usb
+```
+
+Use only one gadget manager. Do not combine this service with g_ether or
+rpi-usb-gadget. Refresh the Windows copy of panel.html after changes.
 
 ## Reinstall or disable startup
 

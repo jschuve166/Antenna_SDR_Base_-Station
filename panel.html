@@ -12,15 +12,15 @@
 </style>
 <h1>Base Station Control Panel</h1>
 <select id="address" aria-label="Pi connection">
-  <option>Wi-Fi</option>
-  <option>Ethernet</option>
+  <option value="http://192.168.1.105:5000">Wi-Fi</option>
+  <option value="http://169.254.203.244:5000">Ethernet</option>
+  <option value="http://10.12.194.1:5000">USB</option>
 </select>
 <button id="connect">Connect</button>
 <button id="disconnect" disabled>Disconnect</button>
 <p id="status" role="status">Disconnected</p>
 <div id="controls"></div>
 <script>
-  const addresses = ["http://192.168.1.105:5000", "http://169.254.203.244:5000"];
   const address = document.querySelector("#address");
   const connect = document.querySelector("#connect");
   const disconnect = document.querySelector("#disconnect");
@@ -40,22 +40,24 @@
   connect.onclick = () => {
     address.disabled = connect.disabled = true;
     disconnect.disabled = false;
-    message.textContent = "Connecting…";
+    message.textContent = "Connecting via " + address.selectedOptions[0].text + "…";
     frame = document.createElement("iframe");
     frame.title = "Pi controls";
     frame.hidden = true;
-    frame.src = addresses[address.selectedIndex];
+    frame.src = address.value;
     document.querySelector("#controls").append(frame);
     timeout = setTimeout(() => {
       closePanel();
-      message.textContent = "Pi unavailable. Check power, network and station service, then reconnect.";
+      message.textContent = address.selectedOptions[0].text === "USB"
+        ? "USB unavailable. Check the USB-C data cable and Windows USB Ethernet adapter."
+        : "Pi unavailable. Check power, network and station service, then reconnect.";
     }, 10000);
   };
 
   // Only reveal the controls after the selected Pi has returned live data.
   window.onmessage = event => {
     if (!frame || event.source !== frame.contentWindow ||
-        event.origin !== addresses[address.selectedIndex] || event.data !== "station-ready") return;
+        event.origin !== address.value || event.data !== "station-ready") return;
     clearTimeout(timeout);
     frame.hidden = false;
     message.textContent = "";

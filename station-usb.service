@@ -1,0 +1,10 @@
+[Unit]
+Description=Base station USB-C Ethernet for Windows
+After=NetworkManager.service
+
+[Service]
+ExecStart=/usr/local/sbin/station-usb
+ExecStopPost=-/bin/sh -c 'if test -e /sys/kernel/config/usb_gadget/station/UDC; then echo "" > /sys/kernel/config/usb_gadget/station/UDC; fi'
+
+[Install]
+WantedBy=multi-user.target
