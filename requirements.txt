@@ -1,0 +1,6 @@
+Flask>=2.2
+gpiozero>=2.0
+lgpio
+psutil
+smbus2
+RPLCD==1.4.0

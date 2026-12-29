@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pi Base Station</title>
+<style>
+  body { font: 18px system-ui; margin: 3rem auto; max-width: 32rem; padding: 1rem; }
+  button { padding: 1rem; margin: .2rem; font: inherit; }
+  button[aria-pressed="true"] { background: #173e61; color: white; }
+</style>
+<h1>Pi Base Station</h1>
+<p id="connection" role="status">Connecting…</p>
+{% for color in colors %}
+<button id="{{ color }}" disabled>{{ color|capitalize }}: —</button>
+{% endfor %}
+<p id="performance"></p>
+<script>
+  const buttons = document.querySelectorAll("button");
+  const connection = document.querySelector("#connection");
+  const performanceText = document.querySelector("#performance");
+  let timer;
+  let latest = 0;
+
+  async function refresh(color) {
+    clearTimeout(timer);
+    const requestId = ++latest;  // Ignore an old poll if a button was pressed.
+    try {
+      const response = await fetch(color ? "/toggle/" + color : "/status", {
+        method: color ? "POST" : "GET",
+        cache: "no-store",
+        signal: AbortSignal.timeout(3000)
+      });
+      if (!response.ok) throw new Error(response.status);
+      const data = await response.json();
+      if (requestId !== latest) return;
+      for (const button of buttons) {
+        const on = data.leds[button.id];
+        button.textContent = button.id.toUpperCase() + (on ? ": ON" : ": OFF");
+        button.setAttribute("aria-pressed", on);
+        button.disabled = false;
+      }
+      performanceText.textContent =
+        `CPU: ${data.cpu}% · ${data.temperature.toFixed(1)} °C · RAM: ${data.ram}%`;
+      connection.textContent = "Connected";
+    } catch {
+      if (requestId !== latest) return;
+      connection.textContent = "Disconnected — retrying";
+      performanceText.textContent = "";
+      for (const button of buttons) button.disabled = true;
+    }
+    timer = setTimeout(refresh, 1000);
+  }
+
+  for (const button of buttons) {
+    button.onclick = () => {
+      for (const item of buttons) item.disabled = true;
+      refresh(button.id);
+    };
+  }
+  refresh();
+</script>
+</html>
