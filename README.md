@@ -31,14 +31,16 @@ Shut down the Pi and disconnect power before wiring. Use BCM numbers in Python.
 ## Standalone operation
 
 On the configured Pi, station.service starts the app on boot with all LEDs off.
-Double-click **Base Station** on the Windows desktop or open panel.html locally.
+Double-click **Base Station.exe** on the Windows desktop or run
+`base-station` in a fresh PowerShell window. The native app runs without
+a browser, SSH or WSL. The standalone panel.html remains available.
 Choose Wi-Fi, Ethernet or USB and click **Connect**. Disconnect closes the panel
 session without stopping the Pi or resetting outputs. The Ethernet profile is
 temporary, so use Wi-Fi after a reboot. Keep one panel open at a time.
 
 With a verified LCD configured, the Pi shows CPU load, temperature and RAM
 while idle. Connect changes it to LED states and GUI CONNECTED. Disconnect
-returns to statistics. If the browser disappears or suspends polling, the Pi
+returns to statistics. If the panel loses contact, the Pi
 returns to statistics after about five seconds. The physical LEDs remain manual.
 
 From any Ubuntu (WSL) terminal in VS Code:
@@ -55,12 +57,22 @@ The local panel opens without SSH. Service commands use SSH keys and
 passwordless sudo for systemctl. Local edits are not uploaded. To install
 the launcher from a fresh WSL checkout use
 `mkdir -p ~/.local/bin && ln -s "$PWD/base-station" ~/.local/bin/base-station`.
-The Windows shortcut uses a copy of panel.html under %LOCALAPPDATA%\PiStation.
+PowerShell launches the GUI only. Use WSL for service commands.
+
+### Rebuilding the Windows app
+
+Close the app and run `.\windows\build.ps1` from a local Windows checkout
+in PowerShell. It compiles windows/BaseStation.cs with the installed .NET
+Framework compiler, writes %LOCALAPPDATA%\PiStation\bin\base-station.exe
+and copies it to the desktop as Base Station.exe. The configured PC already
+has that bin directory on the user PATH. On a new PC add it to the user PATH
+and reopen PowerShell. Network addresses are at the top of BaseStation.cs.
+The app uses the Pi's heartbeat, toggle and disconnect endpoints.
 
 The LCD line reports disabled, an I²C error, or the last screen sent.
 Successful writes cannot confirm visible pixels. Direct browser access at
-http://192.168.1.105:5000/ still allows manual controls, but only the local
-panel sends connection heartbeats.
+http://192.168.1.105:5000/ still allows manual controls, but only the native app
+and local panel send connection heartbeats.
 
 ## Manual development
 

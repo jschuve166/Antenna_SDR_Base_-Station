@@ -2,7 +2,7 @@
 # Run from any VS Code WSL terminal. Only the Pi owns the hardware.
 action=${1:-panel}
 if [ "$action" = panel ]; then
-    exec powershell.exe -NoProfile -Command 'Start-Process "$env:LOCALAPPDATA\PiStation\panel.html"'
+    exec powershell.exe -NoProfile -Command '$app="$env:LOCALAPPDATA\PiStation\bin\base-station.exe"; if (Test-Path $app) { Start-Process $app } else { Start-Process "$env:LOCALAPPDATA\PiStation\panel.html" }'
 fi
 case "$action" in
     start|stop|restart|status) ;;
