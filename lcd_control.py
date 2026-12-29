@@ -1,7 +1,7 @@
 from RPLCD.i2c import CharLCD
 
 # Leave disabled until the wiring and the backpack address are verified.
-ADDRESS = None
+ADDRESS = 0x27  # Detected on this Pi. Set to None to disable.
 BUS = 1  # SDA = BCM 2, SCL = BCM 3
 COLUMNS = 16
 ROWS = 2
@@ -14,7 +14,7 @@ def initialize():
         print("LCD disabled. Check wiring and set ADDRESS in lcd_control.py.")
         return
     lcd = CharLCD("PCF8574", ADDRESS, port=BUS, cols=COLUMNS, rows=ROWS,
-                  auto_linebreaks=False)
+                  backlight_enabled=True, auto_linebreaks=False)
 
 
 def write_row(row, text):

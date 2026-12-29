@@ -80,7 +80,7 @@ Open [Ethernet](http://169.254.203.244:5000/) or
 Press **Ctrl+C** to turn off the LEDs and stop. Start again with
 `python main.py` in the same activated shell. Run only one copy.
 
-To practice without driving LED pins, keep `ADDRESS = None` and run
+To practice without driving LED pins, set `ADDRESS = None` and run
 `GPIOZERO_PIN_FACTORY=mock python main.py` instead. CPU and RAM remain real.
 
 ### Fresh Raspberry Pi OS installation
@@ -97,6 +97,10 @@ python -m pip install -r requirements.txt
 ```
 
 ### Enable the LCD only after confirming the voltage
+
+This Pi responded at `0x27` on bus 1 with the backpack powered at 3.3 V.
+The backlight is enabled in software. For other hardware, set `ADDRESS = None`
+until you verify the wiring and address.
 
 1. Enable I²C in `sudo raspi-config` under Interface Options if needed.
    Bus 1 is already enabled on this Pi.
