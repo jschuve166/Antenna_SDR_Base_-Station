@@ -30,18 +30,43 @@ Shut down the Pi and disconnect power before wiring. Use BCM numbers in Python.
 
 ## Standalone operation
 
-On the configured Pi, station.service starts the app on boot with all LEDs off.
+On the configured Pi, station.service starts the app on boot and lights the green LED.
 Double-click **Base Station.exe** on the Windows desktop or run
 `base-station` in a fresh PowerShell window. The native app runs without
-a browser, SSH or WSL. The standalone panel.html remains available.
+a browser or WSL. Restart Pi uses Windows OpenSSH. The standalone panel.html remains available.
 Choose Wi-Fi, Ethernet or USB and click **Connect**. Disconnect closes the panel
-session without stopping the Pi or resetting outputs. The Ethernet profile is
+session and turns off yellow and red. The Ethernet profile is
 temporary, so use Wi-Fi after a reboot. Keep one panel open at a time.
 
 With a verified LCD configured, the Pi shows CPU load, temperature and RAM
 while idle. Connect changes it to LED states and GUI CONNECTED. Disconnect
 returns to statistics. If the panel loses contact, the Pi
-returns to statistics after about five seconds. The physical LEDs remain manual.
+returns to statistics after about five seconds. TX turns off at the same time.
+
+| Indicator | Behavior |
+|---|---|
+| Green · Power | On while the station service runs. It cannot indicate voltage before software starts. |
+| Yellow · Link | On while a control panel sends heartbeats. |
+| Red · TX | Click TX to toggle while connected. This is an indicator only. No RF is transmitted. |
+
+### Restart the Pi
+
+In **Base Station.exe**, connect and click **Restart Pi**. Choosing **No**
+keeps the session active. **Yes** ends the panel session, clears TX and Link,
+and sends one operating system reboot request over SSH. The panel stays
+disconnected. Once the Pi boots, select Wi-Fi and click **Connect**.
+If SSH drops during shutdown, the result may say unconfirmed. Check the Pi
+before trying again. A hard power cycle requires external power control.
+
+Restart is available only in the native Windows panel. On the configured PC,
+Windows OpenSSH uses a dedicated key under `%USERPROFILE%\.ssh\station_restart`
+and checks the Pi host key against `station_restart.hosts`. To provision a new
+trusted PC, first verify the Pi's SSH host key in WSL and establish key login.
+Then run `bash windows/setup-restart.sh` in the repository from WSL. It adds
+one restricted key to the Pi's authorized_keys for restart and permission
+checks. Keep the private key local. To revoke it, remove the matching
+station-restart line from the Pi's authorized_keys. Keep existing login keys.
+
 
 From any Ubuntu (WSL) terminal in VS Code:
 
@@ -50,7 +75,7 @@ base-station           # Open the Windows control panel
 base-station start     # Start the Pi service if stopped
 base-station status    # Show service status
 base-station stop      # Stop until manual start or next boot
-base-station restart   # Reload the Pi's files, resetting LEDs to off
+base-station restart   # Restart just the station service
 ```
 
 The local panel opens without SSH. Service commands use SSH keys and
@@ -71,8 +96,7 @@ The app uses the Pi's heartbeat, toggle and disconnect endpoints.
 
 The LCD line reports disabled, an I²C error, or the last screen sent.
 Successful writes cannot confirm visible pixels. Direct browser access at
-http://192.168.1.105:5000/ still allows manual controls, but only the native app
-and local panel send connection heartbeats.
+http://192.168.1.105:5000/ is read-only. Use the native app or panel.html to connect and toggle TX.
 
 ## Manual development
 
@@ -125,17 +149,17 @@ until you verify the wiring and address.
    disabled. An ACK alone doesn't identify the chip or prove voltage safety.
 4. Restart. Check contrast and backpack pin mapping if the screen stays blank.
    Check that Connect and Disconnect change the LCD screen. Verify each LED visually against the
-   screen and page, then turn it off. GPIO readback cannot detect a burnt LED.
+   screen and page, then disconnect. GPIO readback cannot detect a burnt LED.
 
 ## How the files work together
 
-* **main.py** starts LEDs off, samples the system every second, schedules LCD
+* **main.py** sets indicator states, samples the system every second, schedules LCD
   changes, and serves Flask. A lock keeps screen writes and button actions
   from interrupting one another. Debug mode and automatic reload are disabled.
 * **panel.html** loads the Pi controls on Connect and removes them on Disconnect.
 * **templates/index.html** sends POST /heartbeat every second in the panel
-  and POST /disconnect on exit. Direct visits poll GET /status. Clicking sends
-  POST /toggle/red, /toggle/yellow or /toggle/green. Each reply contains all
+  and POST /disconnect on exit. Direct visits poll GET /status. TX sends
+  POST /toggle/red during an active connection. Each reply contains all
   three output states and the latest measurements. A failed request disables
   the buttons until the page reconnects.
 * **led_control.py** maps colors to GPIO Zero LEDs. It provides turn_on,

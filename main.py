@@ -44,15 +44,25 @@ def display():
         print(lcd_status)
 
 
+def end_session():
+    global last_contact, panel_address
+    leds.turn_off("red")
+    leds.turn_off("yellow")
+    last_contact = panel_address = None
+
+
+def expired():
+    return last_contact is not None and monotonic() - last_contact >= PANEL_TIMEOUT
+
+
 def update_screen():
-    global last_contact
     while True:
         sleep(1)
         with hardware:
             sample()
             # If the browser disappears without disconnecting, return to stats.
-            if last_contact is not None and monotonic() - last_contact >= PANEL_TIMEOUT:
-                last_contact = None
+            if expired():
+                end_session()
             if last_contact is None or lcd.lcd is None:
                 display()
 
@@ -68,7 +78,7 @@ def check_access():
 
 @app.get("/")
 def index():
-    return render_template("index.html", colors=leds.PINS)
+    return render_template("index.html")
 
 
 def current_status():
@@ -80,21 +90,23 @@ def current_status():
 def heartbeat():
     global last_contact, panel_address
     with hardware:
+        if expired() or panel_address != request.remote_addr:
+            end_session()
         first_contact = last_contact is None
         panel_address = request.remote_addr
         last_contact = monotonic()
         if first_contact:
+            leds.turn_on("yellow")
             display()
         return current_status()
 
 
 @app.post("/disconnect")
 def disconnect():
-    global last_contact
     with hardware:
         # Ignore a late disconnect from the previous network.
         if request.remote_addr == panel_address:
-            last_contact = None
+            end_session()
             display()
         return "", 204
 
@@ -105,12 +117,14 @@ def status():
         return current_status()
 
 
-@app.post("/toggle/<color>")
-def toggle(color):
-    if color not in leds.PINS:
-        abort(404)
+@app.post("/toggle/red")
+def toggle_tx():
+    global last_contact
     with hardware:
-        leds.toggle(color)
+        if panel_address != request.remote_addr or expired():
+            abort(409)
+        leds.toggle("red")  # Indicator only. No radio is keyed.
+        last_contact = monotonic()
         display()
         return current_status()
 

@@ -6,13 +6,12 @@
 <style>
   body { font: 18px system-ui; margin: 3rem auto; max-width: 32rem; padding: 1rem; }
   button { padding: 1rem; margin: .2rem; font: inherit; }
-  button[aria-pressed="true"] { background: #173e61; color: white; }
+  button[aria-pressed="true"] { background: #ae2030; color: white; }
 </style>
 <h1>Pi Base Station</h1>
 <p id="connection" role="status">Connecting…</p>
-{% for color in colors %}
-<button id="{{ color }}" disabled>{{ color|capitalize }}: —</button>
-{% endfor %}
+<p id="indicators"></p>
+<button id="red" disabled>TX</button>
 <p id="performance"></p>
 <p id="lcd" role="status"></p>
 <script>
@@ -20,7 +19,8 @@
   const panel = window.parent !== window;
   if (panel) window.onpagehide = () => navigator.sendBeacon("/disconnect");
   const lcd = document.querySelector("#lcd");
-  const buttons = document.querySelectorAll("button");
+  const tx = document.querySelector("#red");
+  const indicators = document.querySelector("#indicators");
   const connection = document.querySelector("#connection");
   const performanceText = document.querySelector("#performance");
   let timer;
@@ -38,12 +38,11 @@
       if (!response.ok) throw new Error(response.status);
       const data = await response.json();
       if (requestId !== latest) return;
-      for (const button of buttons) {
-        const on = data.leds[button.id];
-        button.textContent = button.id.toUpperCase() + (on ? ": ON" : ": OFF");
-        button.setAttribute("aria-pressed", on);
-        button.disabled = false;
-      }
+      indicators.textContent = "Power: " + (data.leds.green ? "ON" : "OFF")
+        + " · Link: " + (data.leds.yellow ? "ON" : "OFF");
+      tx.textContent = data.leds.red ? "TX ON" : "TX OFF";
+      tx.setAttribute("aria-pressed", data.leds.red);
+      tx.disabled = !panel || !data.connected;
       performanceText.textContent =
         `CPU: ${data.cpu}% · ${data.temperature.toFixed(1)} °C · RAM: ${data.ram}%`;
       lcd.textContent = data.lcd;
@@ -54,17 +53,17 @@
       connection.textContent = "Disconnected — retrying";
       performanceText.textContent = "";
       lcd.textContent = "LCD status unavailable";
-      for (const button of buttons) button.disabled = true;
+      tx.disabled = true;
+      tx.textContent = "TX";
+      indicators.textContent = "";
     }
     timer = setTimeout(refresh, 1000);
   }
 
-  for (const button of buttons) {
-    button.onclick = () => {
-      for (const item of buttons) item.disabled = true;
-      refresh("/toggle/" + button.id);
-    };
-  }
+  tx.onclick = () => {
+    tx.disabled = true;
+    refresh("/toggle/red");
+  };
   refresh();
 </script>
 </html>

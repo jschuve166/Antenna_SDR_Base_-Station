@@ -8,6 +8,7 @@ leds = {}
 def initialize():
     for color, pin in PINS.items():
         leds[color] = LED(pin, initial_value=False)
+    turn_on("green")  # Software is running.
 
 
 def turn_on(color):
