@@ -98,7 +98,8 @@ python -m pip install -r requirements.txt
 
 ### Enable the LCD only after confirming the voltage
 
-This Pi responded at `0x27` on bus 1 with the backpack powered at 3.3 V.
+The LCD worked at `0x27` on bus 1 with a 5 V supply. Pi-side SDA and SCL
+voltages remain unverified. Check the pull-ups before using a direct connection.
 The backlight is enabled in software. For other hardware, set `ADDRESS = None`
 until you verify the wiring and address.
 
