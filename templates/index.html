@@ -47,7 +47,7 @@
       performanceText.textContent =
         `CPU: ${data.cpu}% · ${data.temperature.toFixed(1)} °C · RAM: ${data.ram}%`;
       lcd.textContent = data.lcd;
-      connection.textContent = "Connected";
+      connection.textContent = data.connected ? "Control panel connected" : "Pi online · Control panel disconnected";
       if (window.parent !== window) window.parent.postMessage("station-ready", "*");
     } catch {
       if (requestId !== latest) return;
