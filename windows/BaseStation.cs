@@ -38,6 +38,7 @@ class BaseStation : Form
     BaseStation()
     {
         Text = "Base Station";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Font = new Font("Segoe UI", 11);
         BackColor = Color.White;
         ForeColor = Color.FromArgb(25, 52, 76);
